@@ -1,6 +1,19 @@
 # ZeptoMail Node.js SDK
 
-Send transactional email and manage your ZeptoMail account — agents, domains, suppression lists, and email logs from Node.js.
+[![npm version](https://img.shields.io/npm/v/zeptomail.svg)](https://www.npmjs.com/package/zeptomail)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](https://nodejs.org)
+
+Official Node.js SDK for [ZeptoMail](https://www.zoho.com/zeptomail/) — send transactional email and manage your account (agents, domains, suppression lists, and email logs) from Node.js with full TypeScript support.
+
+## Features
+
+- Send transactional emails — single, batch, and template-based
+- Per-recipient merge fields with `{{placeholder}}` syntax
+- OAuth 2.0 token management with automatic refresh and expiry buffering
+- Manage mail agents, sending domains, suppression lists, and email logs
+- TypeScript-native — no separate `@types/` package needed
+- ESM module (`"type": "module"`) with strict types throughout
 
 ## Table of Contents
 
@@ -21,27 +34,19 @@ Send transactional email and manage your ZeptoMail account — agents, domains, 
 - [Suppression Management](#-suppression-management)
 - [Email Log Retrieval](#-email-log-retrieval)
 - [Error Handling](#-error-handling)
+- [Contributing](#-contributing)
+- [License](#-license)
 - [Contact Us](#-contact-us)
 
 ---
 
 ## Installation
 
-Sign up at [ZeptoMail](https://www.zoho.com/zeptomail/) if you haven't already, then add this library to your project by forking or cloning the repository (or copying the `src/` folder):
-
 ```bash
-git clone https://github.com/zeptomail/zeptomail-node.git
-cd zeptomail-node
-npm install
+npm install zeptomail
 ```
 
-Use the library via a path import from your application (adjust the relative path as needed):
-
-```ts
-import { SendMailClient } from "../zeptomail-node/src/index.ts";
-```
-
-You can also vendor `src/` into your repo and import from that local path. Install the runtime dependencies (`axios`, `node-fetch`) in the app that consumes the source.
+Sign up at [ZeptoMail](https://www.zoho.com/zeptomail/) if you haven't already to obtain your Send Mail Token (for sending email) and OAuth 2.0 credentials (for managing agents, domains, suppression lists, and logs).
 
 ---
 
@@ -55,7 +60,7 @@ You can also vendor `src/` into your repo and import from that local path. Insta
 ## Quick Start
 
 ```ts
-import { SendMailClient } from "../zeptomail-node/src/index.ts";
+import { SendMailClient } from "zeptomail";
 
 const client = new SendMailClient({ url: "api.zeptomail.com/", token: "<Send mail token>" });
 
@@ -77,7 +82,7 @@ await client.sendMail({
 Obtain your Send Mail Token from the [ZeptoMail dashboard](https://www.zoho.com/zeptomail/help/smtp-api.html#alink2).
 
 ```js
-import { SendMailClient } from "../zeptomail-node/src/index.ts";
+import { SendMailClient } from "zeptomail";
 
 const client = new SendMailClient({
     url: "api.zeptomail.com/", // required
@@ -222,7 +227,7 @@ Each REST client requires its **own** `AuthenticationClient` instance. ZeptoMail
 Use `*.All` to cover every operation under that client with a single token. Use specific scopes (e.g. `Zeptomail.Domains.READ`) to grant only the minimum privilege needed.
 
 ```js
-import { AuthenticationClient } from "../zeptomail-node/src/index.ts";
+import { AuthenticationClient } from "zeptomail";
 
 // One AuthenticationClient per scope — do NOT share across different clients
 const agentAuth = new AuthenticationClient({
@@ -289,7 +294,7 @@ await agentAuth.refreshAccessToken(); // call this before making requests
 Manage mail agents (sending identities), their API keys, and SMTP passwords.
 
 ```js
-import { AgentClient } from "../zeptomail-node/src/index.ts";
+import { AgentClient } from "zeptomail";
 
 const agents = new AgentClient({ authenticationClient: agentAuth });
 ```
@@ -379,7 +384,7 @@ await agents.deleteSMTPPassword({
 Manage sending domains — add, verify, update, and delete.
 
 ```js
-import { DomainClient } from "../zeptomail-node/src/index.ts";
+import { DomainClient } from "zeptomail";
 
 const domains = new DomainClient({ authenticationClient: domainAuth });
 ```
@@ -455,7 +460,7 @@ await domains.deleteDomain({ domainKey: "<domain-key>" });
 Manage the Do-Not-Disturb (DND) / suppression list for email addresses and domains.
 
 ```js
-import { SuppressionClient } from "../zeptomail-node/src/index.ts";
+import { SuppressionClient } from "zeptomail";
 
 const suppression = new SuppressionClient({ authenticationClient: suppressionAuth });
 ```
@@ -523,7 +528,7 @@ await suppression.deleteSuppressionEntry({
 Query sent email logs and retrieve full details for a specific email.
 
 ```js
-import { EmailLogsClient } from "../zeptomail-node/src/index.ts";
+import { EmailLogsClient } from "zeptomail";
 
 const logs = new EmailLogsClient({ authenticationClient: emailLogsAuth });
 ```
@@ -573,7 +578,7 @@ const response = await logs.getEmailDetails({
 All clients throw typed errors. Import the classes you need and use `instanceof` to branch:
 
 ```js
-import { AuthenticationError, NetworkError, TimeoutError, ApiError, ValidationError } from "../zeptomail-node/src/index.ts";
+import { AuthenticationError, NetworkError, TimeoutError, ApiError, ValidationError } from "zeptomail";
 
 try {
     const { data } = await agents.getAllAgents();
@@ -591,6 +596,24 @@ try {
     }
 }
 ```
+
+---
+
+## 🤝 Contributing
+
+Bug reports and pull requests are welcome on [GitHub](https://github.com/zoho/zeptomail-node).
+
+1. Fork the repo and create a feature branch: `git checkout -b my-feature`
+2. Make your changes and ensure `npm run lint` passes
+3. Open a pull request against `main`
+
+For bugs or feature requests, please [open an issue](https://github.com/zoho/zeptomail-node/issues).
+
+---
+
+## 📄 License
+
+[MIT](LICENSE) © ZeptoMail
 
 ---
 
