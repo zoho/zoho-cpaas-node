@@ -611,12 +611,6 @@ For bugs or feature requests, please [open an issue](https://github.com/zoho/zep
 
 ---
 
-## 📄 License
-
-[MIT](LICENSE) © ZeptoMail
-
----
-
 ## 📒 Contact Us
 
 Contact us at `support@zeptomail.com` for any issue resolutions or assistance.
