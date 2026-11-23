@@ -1,24 +1,10 @@
-# ZeptoMail Node.js SDK
+# Zoho CPaaS Node.js SDK
 
-[![npm version](https://img.shields.io/npm/v/zeptomail.svg)](https://www.npmjs.com/package/zeptomail)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](https://nodejs.org)
-
-Official Node.js SDK for [ZeptoMail](https://www.zoho.com/zeptomail/) — send transactional email and manage your account (agents, domains, suppression lists, and email logs) from Node.js with full TypeScript support.
-
-## Features
-
-- Send transactional emails — single, batch, and template-based
-- Per-recipient merge fields with `{{placeholder}}` syntax
-- OAuth 2.0 token management with automatic refresh and expiry buffering
-- Manage mail agents, sending domains, suppression lists, and email logs
-- TypeScript-native — no separate `@types/` package needed
-- ESM module (`"type": "module"`) with strict types throughout
+Node.js SDK for Zoho CPaaS: transactional email, account management, and SMS, WhatsApp, and Voice messaging.
 
 ## Table of Contents
 
 - [Installation](#installation)
-- [Requirements](#requirements)
 - [Quick Start](#quick-start)
 - [Email Sending](#email-sending)
   - [Send mail](#send-mail)
@@ -32,37 +18,34 @@ Official Node.js SDK for [ZeptoMail](https://www.zoho.com/zeptomail/) — send t
 - [Agent Management](#-agent-management)
 - [Domain Management](#-domain-management)
 - [Suppression Management](#-suppression-management)
-- [Email Log Retrieval](#-email-log-retrieval)
-- [Error Handling](#-error-handling)
-- [Contributing](#-contributing)
-- [License](#-license)
-- [Contact Us](#-contact-us)
+- [Email logs](#-email-logs)
+- [SMS, WhatsApp & Voice](#-sms-whatsapp--voice)
+- [Error handling](#error-handling)
+- [Testing](#testing)
+- [Contact](#contact)
 
 ---
 
 ## Installation
 
 ```bash
-npm install zeptomail
+npm install zohocpaas
 ```
 
-Sign up at [ZeptoMail](https://www.zoho.com/zeptomail/) if you haven't already to obtain your Send Mail Token (for sending email) and OAuth 2.0 credentials (for managing agents, domains, suppression lists, and logs).
-
----
-
-## Requirements
-
-- **Node.js ≥ 20**
-- Full TypeScript support is included — no separate `@types/` package needed.
+**Requirements:** Node.js ≥ 20. TypeScript types are included.
 
 ---
 
 ## Quick Start
 
-```ts
-import { SendMailClient } from "zeptomail";
+```js
+import { SendMailClient } from "zohocpaas";
+// CommonJS: const { SendMailClient } = require("zohocpaas");
 
-const client = new SendMailClient({ url: "api.zeptomail.com/", token: "<Send mail token>" });
+const client = new SendMailClient({
+    url: "api.zeptomail.com/",
+    token: "<Send mail token>", // raw key or full `Zoho-enczapikey <key>` value
+});
 
 await client.sendMail({
     from: { address: "you@example.com", name: "Your App" },
@@ -72,23 +55,20 @@ await client.sendMail({
 });
 ```
 
-> **Two separate authentication systems:**
-> `SendMailClient` uses a static **Send Mail Token** (`Zoho-enczapikey ...`) from your ZeptoMail dashboard. The REST clients (`AgentClient`, `DomainClient`, etc.) use **OAuth 2.0** via `AuthenticationClient`. These are completely independent; do not mix them up.
+Get your send-mail token from the [ZeptoMail dashboard](https://www.zoho.com/zeptomail/help/smtp-api.html#alink2).
+
+| Area | Credential |
+|---|---|
+| `SendMailClient` | Send-mail token |
+| Agents, domains, suppression, email logs | OAuth (`AuthenticationClient`, one scope per client) |
+| SMS, WhatsApp, Voice (send, logs) | Agent API key |
+| SMS, WhatsApp, Voice (templates) | OAuth (`Zeptomail.MailTemplates.*`) |
 
 ---
 
 ## Email Sending
 
-Obtain your Send Mail Token from the [ZeptoMail dashboard](https://www.zoho.com/zeptomail/help/smtp-api.html#alink2).
-
-```js
-import { SendMailClient } from "zeptomail";
-
-const client = new SendMailClient({
-    url: "api.zeptomail.com/", // required
-    token: "<Send mail token>", // required
-});
-```
+`SendMailClient` options: `url` (e.g. `api.zeptomail.com/`), `token` (raw key or `Zoho-enczapikey <key>`), optional `timeout` (default 30s), `debug`, or `domain` instead of `url`.
 
 ### Send mail
 
@@ -115,18 +95,26 @@ await client.sendMail({
     inline_images: [
         { content: "<base64>", mime_type: "image/jpg", cid: "img-header" },
         { file_cache_key: "<File Cache Key>", cid: "img-footer" }
-    ]
+    ],
+    idempotencyKey: "order-1042-email-otp" // optional, max 100 characters
 });
 ```
 
+#### Idempotency key
+
+Optional `idempotencyKey` (string, max 100). Sent as `idempotency_key`. Invalid values throw `ValidationError` before the HTTP call.
+
+| Client | Methods |
+|---|---|
+| `SendMailClient` | `sendMail`, `sendBatchMail`, `sendMailWithTemplate`, `mailBatchWithTemplate` |
+| `SmsClient` | `sendSms`, `sendBatchSms` |
+| `WhatsAppClient` | `sendMessage` |
+| `VoiceClient` | `placeCall` |
+
+
 ### Send batch mail
 
-Batch mail lets you send one request for up to **500 recipients**, with per-recipient personalisation via `merge_info`. Use `{{placeholder}}` syntax in `subject`, `htmlbody`, `textbody`, or `client_reference`. The matching keys from each recipient's `merge_info` are substituted before delivery.
-
-**Two `merge_info` placement modes:**
-
-- **Per-recipient only** — set `merge_info` inside each `to` entry. Each recipient gets their own values.
-- **Per-recipient + global fallback** — set `merge_info` both inside `to` entries and at the top level. Recipients with their own `merge_info` use it; recipients without one fall back to the top-level values.
+Up to **500** recipients. Use `{{placeholders}}` in content fields; values come from each recipient's `merge_info`, or top-level `merge_info` as fallback.
 
 ```js
 await client.sendBatchMail({
@@ -157,11 +145,11 @@ await client.sendBatchMail({
 });
 ```
 
-> **Limit:** A single batch request supports up to 500 recipients. To request a higher limit, contact [support@zeptomail.com](mailto:support@zeptomail.com).
+> **Limit:** A single batch request supports up to 500 recipients. To request a higher limit, contact [support@zohocpaas.com](mailto:support@zohocpaas.com).
 
 ### Send template mail
 
-Uses a pre-built template from your ZeptoMail dashboard. Provide either `template_key` or `template_alias` (or both).
+Dashboard template: set `template_key`, `template_alias`, and/or `mail_template_key`.
 
 ```js
 await client.sendMailWithTemplate({
@@ -180,7 +168,7 @@ await client.sendMailWithTemplate({
 
 ### Send batch template mail
 
-Combines a pre-built template with per-recipient `merge_info` for up to **500 recipients** per request. The same two `merge_info` placement modes available in `sendBatchMail` apply here; per-recipient values inside `to`, with an optional top-level fallback for recipients that don't have their own.
+Template batch send — same **500**-recipient and `merge_info` rules as `sendBatchMail`.
 
 ```js
 await client.mailBatchWithTemplate({
@@ -205,17 +193,13 @@ await client.mailBatchWithTemplate({
 });
 ```
 
-> **Limit:** A single batch request supports up to 500 recipients. To request a higher limit, contact [support@zeptomail.com](mailto:support@zeptomail.com).
+> **Limit:** A single batch request supports up to 500 recipients. To request a higher limit, contact [support@zohocpaas.com](mailto:support@zohocpaas.com).
 
 ---
----
-
-
-> _The clients for managing **Agents**, **Domains**, **Suppression** lists, and **Email Logs** use **OAuth 2.0** rather than a send-mail token. Before using any of these clients, set up an `AuthenticationClient` with the appropriate scope._
 
 ## Authentication — one client per scope
 
-Each REST client requires its **own** `AuthenticationClient` instance. ZeptoMail issues **scope-based refresh tokens** — a token that authorises agent operations will not work for domain or suppression operations.
+Use a separate `AuthenticationClient` per scope (refresh tokens are not interchangeable across clients).
 
 | Client | Specific scopes | All-access scope |
 |---|---|---|
@@ -224,10 +208,10 @@ Each REST client requires its **own** `AuthenticationClient` instance. ZeptoMail
 | `SuppressionClient` | `Zeptomail.Suppressions.READ`<br>`Zeptomail.Suppressions.CREATE`<br>`Zeptomail.Suppressions.UPDATE`<br>`Zeptomail.Suppressions.DELETE` | `Zeptomail.Suppressions.All` |
 | `EmailLogsClient` | `Zeptomail.email.READ` | — |
 
-Use `*.All` to cover every operation under that client with a single token. Use specific scopes (e.g. `Zeptomail.Domains.READ`) to grant only the minimum privilege needed.
+Prefer specific scopes for least privilege, or `*.All` for full access on that client.
 
 ```js
-import { AuthenticationClient } from "zeptomail";
+import { AuthenticationClient } from "zohocpaas";
 
 // One AuthenticationClient per scope — do NOT share across different clients
 const agentAuth = new AuthenticationClient({
@@ -235,10 +219,9 @@ const agentAuth = new AuthenticationClient({
     clientSecret: "<your-client-secret>",
     refreshToken: "<agent-scoped-refresh-token>",
     dataCenter: "US", // "US" | "EU" | "IN" | "AU" | "JP" | "CN"
-    // Optional:
-    timeout: 30_000,  // token-refresh HTTP timeout in ms (default: 30 000)
-    bufferMs: 300_000, // refresh token this many ms before expiry (default: 5 min)
-    apiVersion: "v1.1", // API version (default: "v1.1")
+    timeout: 30_000,
+    bufferMs: 300_000,
+    apiVersion: "v1.1",
 });
 
 // Separate instances per scope:
@@ -258,24 +241,17 @@ agents.setAuthenticationClient(agentAuth);
 
 ### Rotating a refresh token
 
-Call `updateCredentials()` on the existing instance — no need to create a new client:
-
 ```js
 agentAuth.updateCredentials({ refreshToken: "<new-refresh-token>" });
-// The cached access token is automatically invalidated; the next request fetches a fresh one.
 ```
 
 ### Pre-warming the token at startup
-
-Call `authenticate({ force: true })` to fetch a token before the first real request, avoiding latency on the first API call:
 
 ```js
 await agents.authenticate({ force: true });
 ```
 
 ### Disabling auto-refresh
-
-By default, tokens are refreshed automatically. To manage tokens manually:
 
 ```js
 const agents = new AgentClient({
@@ -291,10 +267,8 @@ await agentAuth.refreshAccessToken(); // call this before making requests
 
 ## 🧩 Agent Management
 
-Manage mail agents (sending identities), their API keys, and SMTP passwords.
-
 ```js
-import { AgentClient } from "zeptomail";
+import { AgentClient } from "zohocpaas";
 
 const agents = new AgentClient({ authenticationClient: agentAuth });
 ```
@@ -336,6 +310,8 @@ const { data } = await agents.updateAgent({
 
 > **Required scope:** `Zeptomail.MailAgents.DELETE` or `Zeptomail.MailAgents.All`
 
+**Note:** Only `shutdown` agents can be deleted (shut down in the dashboard first).
+
 ```js
 await agents.deleteAgent({ agentKey: "<mailagent-key>" });
 ```
@@ -346,11 +322,6 @@ await agents.deleteAgent({ agentKey: "<mailagent-key>" });
 // List API keys
 // scope: Zeptomail.MailAgents.READ or .All
 const { data } = await agents.getAPIKeys({ agentKey: "<mailagent-key>" });
-
-// Generate a new API key
-// scope: Zeptomail.MailAgents.CREATE or .All
-const { data } = await agents.generateAPIKey({ agentKey: "<mailagent-key>" });
-// data.password contains the plaintext key — store it securely
 
 // Revoke an API key
 // scope: Zeptomail.MailAgents.DELETE or .All
@@ -381,10 +352,8 @@ await agents.deleteSMTPPassword({
 
 ## 🌐 Domain Management
 
-Manage sending domains — add, verify, update, and delete.
-
 ```js
-import { DomainClient } from "zeptomail";
+import { DomainClient } from "zohocpaas";
 
 const domains = new DomainClient({ authenticationClient: domainAuth });
 ```
@@ -438,7 +407,7 @@ const { data } = await domains.updateDomain({
 
 > **Required scope:** `Zeptomail.Domains.UPDATE` or `Zeptomail.Domains.All`
 
-Triggers DNS verification. Configure the DKIM and CNAME records returned from `addDomain` / `getDomainDetails` in your DNS provider first.
+Add DKIM/CNAME from `addDomain` or `getDomainDetails` to DNS first.
 
 ```js
 const { data } = await domains.verifyDomain({ domainKey: "<domain-key>" });
@@ -457,10 +426,8 @@ await domains.deleteDomain({ domainKey: "<domain-key>" });
 
 ## 🚫 Suppression Management
 
-Manage the Do-Not-Disturb (DND) / suppression list for email addresses and domains.
-
 ```js
-import { SuppressionClient } from "zeptomail";
+import { SuppressionClient } from "zohocpaas";
 
 const suppression = new SuppressionClient({ authenticationClient: suppressionAuth });
 ```
@@ -523,21 +490,17 @@ await suppression.deleteSuppressionEntry({
 
 ---
 
-## 📋 Email Logs
-
-Query sent email logs and retrieve full details for a specific email.
+## 📋 Email logs
 
 ```js
-import { EmailLogsClient } from "zeptomail";
+import { EmailLogsClient } from "zohocpaas";
 
 const logs = new EmailLogsClient({ authenticationClient: emailLogsAuth });
 ```
 
 ### List email logs
 
-> **Required scope:** `Zeptomail.email.READ`
-
-All parameters are optional.
+**Scope:** `Zeptomail.email.READ`
 
 ```js
 const response = await logs.getAllEmailLogs({
@@ -563,7 +526,7 @@ const response = await logs.getAllEmailLogs({
 
 ### Get full details for a single email
 
-> **Required scope:** `Zeptomail.email.READ`
+**Scope:** `Zeptomail.email.READ`
 
 ```js
 const response = await logs.getEmailDetails({
@@ -573,44 +536,205 @@ const response = await logs.getEmailDetails({
 
 ---
 
-## ⚠️ Error Handling
-
-All clients throw typed errors. Import the classes you need and use `instanceof` to branch:
+## 💬 SMS, WhatsApp & Voice
 
 ```js
-import { AuthenticationError, NetworkError, TimeoutError, ApiError, ValidationError } from "zeptomail";
+import { SmsClient, WhatsAppClient, VoiceClient, AuthenticationClient } from "zohocpaas";
+
+// OAuth is needed only for the template APIs. Create it for the same data center as the client.
+const smsAuth = new AuthenticationClient({
+    clientId: "<client-id>",
+    clientSecret: "<client-secret>",
+    refreshToken: "<refresh-token>", // scope: Zeptomail.MailTemplates.* (or .All)
+    dataCenter: "IN",
+});
+
+const sms = new SmsClient({ apiKey: "<agent-api-key>", authenticationClient: smsAuth });
+const whatsapp = new WhatsAppClient({ apiKey: "<agent-api-key>", authenticationClient: whatsappAuth }); // whatsappAuth: dataCenter "US"
+const voice = new VoiceClient({ apiKey: "<agent-api-key>", authenticationClient: voiceAuth }); // voiceAuth: dataCenter "US"
+```
+
+### Authentication
+
+| Operation | Credential |
+|---|---|
+| Send, logs, voice numbers | API key (raw or `Zoho-enczapikey <key>`) |
+| Templates | OAuth (`Zeptomail.MailTemplates.*`), same data center as the client |
+
+One client may hold both. Missing credentials throw `AuthenticationError` before the request.
+
+|---|
+| Send SMS / batch SMS, send WhatsApp message, place a call, logs, voice numbers | **API key** only |
+| Template APIs (list, get, add, update, delete) | **OAuth** only (`Zeptomail.MailTemplates.*` scope) |
+
+- **API key:** the agent API key (**Agents → SMTP/API → API key**). Pass the raw key or the full `Zoho-enczapikey <key>` value; the prefix is added when missing. The agent is implied by the key.
+- **OAuth:** pass an `AuthenticationClient` created for the **same data center** as the client. One `AuthenticationClient` per data center can be shared by the channel clients in that region, because every channel uses the same `Zeptomail.MailTemplates.*` scope.
+- A single client can hold both credentials, as `sms` does above: the API key is used for sending and logs, and OAuth for templates.
+- Calling a method without the credential it needs (for example a template method on a client that only has an API key) rejects with an `AuthenticationError` before any request is made. The message names what is missing.
+
+### Supported data centers
+
+| Client | Data centers | Default |
+|---|---|---|
+| `SmsClient` | `IN` | `IN` |
+| `WhatsAppClient` | `US`, `IN`, `EU`, `AU`, `JP` | `US` |
+| `VoiceClient` | `US`, `IN`, `EU`, `AU` | `US` |
+
+Unsupported `dataCenter` → `ValidationError`. `dataCenter` must match `authenticationClient` when both are set.
+
+### SMS
+
+```js
+// Send
+await sms.sendSms({
+    senderKey: "<sms-sender-key>",
+    to: [{ mobileNo: "+919876543210" }],
+    templateAlias: "otp",
+    mergeInfo: { otp: "4 8 2 9 1 3", minutes: "5" },
+    clientReference: "login-1042",
+    idempotencyKey: "login-1042-sms", // optional, max 100 characters
+});
+
+// Batch: 1 to 2000 recipients, each with its own merge values
+await sms.sendBatchSms({
+    senderKey: "<sms-sender-key>",
+    templateAlias: "payment-reminder",
+    to: [
+        { mobileNo: "+919876543210", mergeInfo: { name: "Arun", due: "1250" } },
+        { mobileNo: "+919876543211", mergeInfo: { name: "Meera", due: "3400" } },
+    ],
+});
+
+// Logs
+await sms.getAllLogs({ limit: 20, status: "delivered", recipient: "+919876543210" });
+await sms.getLogDetails({ messageId: "<message-id>" });
+
+// Templates
+await sms.getAllTemplates({ offset: 0, limit: 20, status: "approved" });
+await sms.getTemplate({ templateKey: "<template-key>" });
+await sms.addTemplate({
+    templateName: "Payment reminder",
+    templateAlias: "payment-reminder",
+    entityKey: "<sms-sender-key>",
+    content: "Hi {{name}}, your payment of {{due}} is due.",
+});
+await sms.updateTemplate({ templateKey: "<template-key>", content: "Updated content" });
+await sms.deleteTemplates({ templateKeys: ["<template-key>"] }); // resolves with no value
+```
+
+### WhatsApp
+
+```js
+await whatsapp.sendMessage({
+    from: "+919000000001",
+    to: "+919876543210",
+    templateAlias: "order-shipped",
+    mergeInfo: { name: "Arun", order_id: "1042" },
+    tag: "orders",
+    clientReference: "order-1042",
+    idempotencyKey: "order-1042-whatsapp", // optional, max 100 characters
+});
+
+await whatsapp.getAllLogs({ status: "delivered", tag: ["orders"], batchStats: true });
+await whatsapp.getLogDetails({ messageId: "<message-id>" });
+
+await whatsapp.getAllTemplates({ limit: 20 });
+await whatsapp.getTemplate({ templateKey: "<template-key>" });
+await whatsapp.addTemplate({
+    templateName: "Order confirmation",
+    templateAlias: "order-confirm",
+    entityKey: "<waba-id>",
+    languageCode: "en_US",
+    category: "utility",
+    headerType: "TEXT",
+    headerText: "Order update",
+    bodyText: "Hi {{name}}, your order #{{order_id}} is confirmed.",
+    buttons: [{ url_button: { button_text: "Track", button_value: "https://example.com/track" } }],
+});
+await whatsapp.deleteTemplates({ templateKeys: ["<template-key>"] });
+```
+
+WhatsApp templates start `in-review` (Meta approval). `updateTemplate` is not available.
+
+### Voice
+
+```js
+// Place a call from a template, or from plain text with `messageContent`
+await voice.placeCall({
+    from: "+919876543210",
+    to: "+919012345678",
+    templateAlias: "payment-reminder-ivr",
+    mergeInfo: { customer_name: "Arun", amount: "1250" },
+    language: "en",
+    voiceGender: "female",
+    idempotencyKey: "order-1042-call", // optional, max 100 characters
+});
+
+await voice.getAllCallLogs({ status: "answered", limit: 20 });
+await voice.getCallDetails({ messageId: "<message-id>" });
+await voice.getVoiceNumbers({ status: "approved" });
+
+await voice.getAllTemplates();
+await voice.getTemplate({ templateKey: "<template-key>" });
+await voice.addTemplate({
+    templateName: "Appointment Reminder",
+    templateAlias: "appointment-reminder",
+    entityKey: "<agent-key>",
+    content: { start_node: "reminder_prompt", nodes: { /* IVR flow */ } },
+});
+await voice.updateTemplate({ templateKey: "<template-key>", content: { /* IVR flow */ } });
+await voice.deleteTemplates({ templateKeys: ["<template-key>"] });
+```
+
+Log filters `dateFrom` / `dateTo`: `Date`, timestamp, `dd/MM/yyyy, hh:mm AM`, or ISO `yyyy-MM-ddTHH:mm:ss`. Max **50** rows per log page.
+
+---
+
+## Error handling
+
+| Error | Typical cause |
+|---|---|
+| `ValidationError` | Invalid or missing parameters (including `idempotencyKey`) before HTTP |
+| `AuthenticationError` | OAuth refresh failed, or channel method missing API key / OAuth |
+| `ApiError` | HTTP error response (`status`, response body on the error) |
+| `TimeoutError` | Request or token refresh timed out |
+| `NetworkError` | No connectivity |
+
+`SendMailClient` does not use OAuth (no `AuthenticationError`). Use `instanceof` on the error classes imported from `zeptomail`.
+
+```js
+import {
+    AuthenticationError,
+    ApiError,
+    NetworkError,
+    TimeoutError,
+    ValidationError,
+} from "zohocpaas";
 
 try {
-    const { data } = await agents.getAllAgents();
+    await client.sendMail({ /* ... */ });
 } catch (err) {
-    if (err instanceof ValidationError) {
-        // A required parameter was missing or invalid before the request was sent.
-    } else if (err instanceof AuthenticationError) {
-        // Token refresh failed — check clientId, clientSecret, refreshToken.
-    } else if (err instanceof NetworkError) {
-        // Could not reach the server — check connectivity.
-    } else if (err instanceof TimeoutError) {
-        // The token-refresh or API request timed out.
-    } else if (err instanceof ApiError) {
-        // The server returned an HTTP error response.
-    }
+    if (err instanceof ValidationError) { /* fix parameters */ }
+    else if (err instanceof ApiError) { /* API rejected the request */ }
+    else if (err instanceof TimeoutError) { /* retry or increase timeout */ }
+    else if (err instanceof NetworkError) { /* connectivity */ }
+    else if (err instanceof AuthenticationError) { /* OAuth or channel credentials */ }
 }
 ```
 
 ---
 
-## 🤝 Contributing
+## Testing
 
-Bug reports and pull requests are welcome on [GitHub](https://github.com/zoho/zeptomail-node).
+Smoke tests in `Tests/` use Vitest against the built `publish/` bundle with a mocked HTTP layer (no live credentials).
 
-1. Fork the repo and create a feature branch: `git checkout -b my-feature`
-2. Make your changes and ensure `npm run lint` passes
-3. Open a pull request against `main`
-
-For bugs or feature requests, please [open an issue](https://github.com/zoho/zeptomail-node/issues).
+```bash
+npm test
+npm run test:watch   # run `npm run build` first
+```
 
 ---
 
-## 📒 Contact Us
+## Contact
 
-Contact us at `support@zeptomail.com` for any issue resolutions or assistance.
+[support@zohocpaas.com](mailto:support@zohocpaas.com)
