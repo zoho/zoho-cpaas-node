@@ -32,7 +32,7 @@ Node.js SDK for Zoho CPaaS: transactional email, account management, and SMS, Wh
 npm install zohocpaas
 ```
 
-**Requirements:** Node.js ≥ 20. TypeScript types are included.
+**Requirements:** Node.js ≥ 22. TypeScript types are included.
 
 ---
 
@@ -50,12 +50,12 @@ const client = new SendMailClient({
 await client.sendMail({
     from: { address: "you@example.com", name: "Your App" },
     to: [{ email_address: { address: "user@example.com", name: "User" } }],
-    subject: "Hello from ZeptoMail",
+    subject: "Hello from Zoho CPaaS",
     htmlbody: "<p>Your first email via ZeptoMail!</p>",
 });
 ```
 
-Get your send-mail token from the [ZeptoMail dashboard](https://www.zoho.com/zeptomail/help/smtp-api.html#alink2).
+Get your send-mail token from the [Zoho CPaaS dashboard](https://www.zoho.com/cpaas/help/smtp-home.html#alink2).
 
 | Area | Credential |
 |---|---|
@@ -81,7 +81,7 @@ await client.sendMail({
     reply_to: [{ address: "reply@example.com", name: "Reply" }],
     cc: [{ email_address: { address: "cc@example.com", name: "CC" } }],
     bcc: [{ email_address: { address: "bcc@example.com", name: "BCC" } }],
-    subject: "Sending with ZeptoMail",
+    subject: "Sending with Zoho CPaaS",
     htmlbody: "<strong>Easy to do from anywhere, with Node.js</strong>",
     textbody: "Easy to do from anywhere, with Node.js",
     track_clicks: true,
@@ -700,7 +700,7 @@ Log filters `dateFrom` / `dateTo`: `Date`, timestamp, `dd/MM/yyyy, hh:mm AM`, or
 | `TimeoutError` | Request or token refresh timed out |
 | `NetworkError` | No connectivity |
 
-`SendMailClient` does not use OAuth (no `AuthenticationError`). Use `instanceof` on the error classes imported from `zeptomail`.
+`SendMailClient` does not use OAuth (no `AuthenticationError`). Use `instanceof` on the error classes imported from `zohocpaas`.
 
 ```js
 import {
@@ -720,17 +720,6 @@ try {
     else if (err instanceof NetworkError) { /* connectivity */ }
     else if (err instanceof AuthenticationError) { /* OAuth or channel credentials */ }
 }
-```
-
----
-
-## Testing
-
-Smoke tests in `Tests/` use Vitest against the built `publish/` bundle with a mocked HTTP layer (no live credentials).
-
-```bash
-npm test
-npm run test:watch   # run `npm run build` first
 ```
 
 ---
