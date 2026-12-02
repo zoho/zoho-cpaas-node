@@ -1,27 +1,23 @@
-# Zoho CPaaS Node.js SDK
+# Zoho CPaaS (Formerly ZeptoMail) Node.js SDK
 
-Node.js SDK for Zoho CPaaS: transactional email, account management, and SMS, WhatsApp, and Voice messaging.
+Node.js SDK for Zoho CPaaS: transactional email, WhatsApp, SMS, and Voice messaging, plus account management.
 
 ## Table of Contents
 
 - [Installation](#installation)
 - [Quick Start](#quick-start)
-- [Email Sending](#email-sending)
-  - [Send mail](#send-mail)
-  - [Send batch mail](#send-batch-mail)
-  - [Send template mail](#send-template-mail)
-  - [Send batch template mail](#send-batch-template-mail)
+- [Channel configuration](#channel-configuration)
+- [Email](#email)
+- [WhatsApp](#whatsapp)
+- [SMS](#sms)
+- [Voice](#voice)
 - [Authentication](#authentication--one-client-per-scope)
-  - [Rotating a refresh token](#rotating-a-refresh-token)
-  - [Pre-warming the token at startup](#pre-warming-the-token-at-startup)
-  - [Disabling auto-refresh](#disabling-auto-refresh)
-- [Agent Management](#-agent-management)
-- [Domain Management](#-domain-management)
-- [Suppression Management](#-suppression-management)
-- [Email logs](#-email-logs)
-- [SMS, WhatsApp & Voice](#-sms-whatsapp--voice)
+- [Account management](#account-management)
+  - [Agents](#-agent-management)
+  - [Domains](#-domain-management)
+  - [Suppression](#-suppression-management)
+  - [Email logs](#-email-logs)
 - [Error handling](#error-handling)
-- [Testing](#testing)
 - [Contact](#contact)
 
 ---
@@ -39,36 +35,109 @@ npm install zohocpaas
 ## Quick Start
 
 ```js
-import { SendMailClient } from "zohocpaas";
-// CommonJS: const { SendMailClient } = require("zohocpaas");
+import { SendMailClient, WhatsAppClient, SmsClient, VoiceClient } from "zohocpaas";
+// CommonJS: const { SendMailClient, WhatsAppClient, SmsClient, VoiceClient } = require("zohocpaas");
 
-const client = new SendMailClient({
-    url: "api.zeptomail.com/",
-    token: "<Send mail token>", // raw key or full `Zoho-enczapikey <key>` value
-});
-
-await client.sendMail({
+// Same API key for Email, WhatsApp, SMS, and Voice (raw key or `Zoho-enczapikey <key>`)
+const email = new SendMailClient({ url: "api.zeptomail.com/", apiKey: "<api-key>" });
+await email.sendMail({
     from: { address: "you@example.com", name: "Your App" },
     to: [{ email_address: { address: "user@example.com", name: "User" } }],
     subject: "Hello from Zoho CPaaS",
-    htmlbody: "<p>Your first email via ZeptoMail!</p>",
+    htmlbody: "<p>Your first email.</p>",
+});
+
+const whatsapp = new WhatsAppClient({ apiKey: "<api-key>" });
+await whatsapp.sendMessage({
+    from: "+919000000001",
+    to: "+919876543210",
+    templateAlias: "order-shipped",
+    mergeInfo: { name: "John", order_id: "1042" },
+});
+
+const sms = new SmsClient({ apiKey: "<api-key>" });
+await sms.sendSms({
+    senderKey: "<sms-sender-key>",
+    to: [{ mobileNo: "+919876543210" }],
+    templateAlias: "otp",
+    mergeInfo: { otp: "4 8 2 9 1 3", minutes: "5" },
+});
+
+const voice = new VoiceClient({ apiKey: "<api-key>" });
+await voice.placeCall({
+    from: "+919876543210",
+    to: "+919012345678",
+    templateAlias: "payment-reminder-ivr",
+    mergeInfo: { customer_name: "John", amount: "1250" },
 });
 ```
 
-Get your send-mail token from the [Zoho CPaaS dashboard](https://www.zoho.com/cpaas/help/smtp-home.html#alink2).
+Configure each channel before calling the APIs — see [Channel configuration](#channel-configuration).
 
 | Area | Credential |
 |---|---|
-| `SendMailClient` | Send-mail token |
+| Email, WhatsApp, SMS, Voice (send, logs) | API key (`apiKey`) |
+| WhatsApp, SMS, Voice (templates) | OAuth (`Zeptomail.MailTemplates.*`) |
 | Agents, domains, suppression, email logs | OAuth (`AuthenticationClient`, one scope per client) |
-| SMS, WhatsApp, Voice (send, logs) | Agent API key |
-| SMS, WhatsApp, Voice (templates) | OAuth (`Zeptomail.MailTemplates.*`) |
 
 ---
 
-## Email Sending
+## Channel configuration
 
-`SendMailClient` options: `url` (e.g. `api.zeptomail.com/`), `token` (raw key or `Zoho-enczapikey <key>`), optional `timeout` (default 30s), `debug`, or `domain` instead of `url`.
+Configure each channel in the Zoho CPaaS console before calling the APIs:
+
+| Channel | Setup guide |
+|---|---|
+| Email (add & verify domain) | [Domains](https://www.zoho.com/cpaas/help/domains.html) |
+| WhatsApp | [WhatsApp](https://www.zoho.com/cpaas/help/whatsapp.html) |
+| SMS | [SMS](https://www.zoho.com/cpaas/help/sms.html) |
+| Voice | [Voice](https://www.zoho.com/cpaas/help/voice.html) |
+
+```js
+import { WhatsAppClient, SmsClient, VoiceClient, AuthenticationClient } from "zohocpaas";
+
+// OAuth is needed only for the template APIs. Create it for the same data center as the client.
+const smsAuth = new AuthenticationClient({
+    clientId: "<client-id>",
+    clientSecret: "<client-secret>",
+    refreshToken: "<refresh-token>", // scope: Zeptomail.MailTemplates.* (or .All)
+    dataCenter: "IN",
+});
+
+const whatsapp = new WhatsAppClient({ apiKey: "<api-key>", authenticationClient: whatsappAuth }); // whatsappAuth: dataCenter "US"
+const sms = new SmsClient({ apiKey: "<api-key>", authenticationClient: smsAuth });
+const voice = new VoiceClient({ apiKey: "<api-key>", authenticationClient: voiceAuth }); // voiceAuth: dataCenter "US"
+```
+
+### Credentials
+
+| Operation | Credential |
+|---|---|
+| Email / WhatsApp / SMS / Voice send & logs | API key (`apiKey`; raw or `Zoho-enczapikey <key>`) |
+| Templates | OAuth (`Zeptomail.MailTemplates.*`), same data center as the client |
+
+- **API key:** from **Agents → SMTP/API → API key**. Pass the raw key or the full `Zoho-enczapikey <key>` value; the prefix is added when missing. Use the same `apiKey` on `SendMailClient`, WhatsApp, SMS, and Voice (`token` still works on `SendMailClient` as a fallback). The agent is implied by the key.
+- **OAuth:** pass an `AuthenticationClient` created for the **same data center** as the client. One `AuthenticationClient` per data center can be shared by the channel clients in that region, because every channel uses the same `Zeptomail.MailTemplates.*` scope.
+- A single channel client can hold both credentials, as `sms` does above: the API key is used for sending and logs, and OAuth for templates.
+- Calling a method without the credential it needs rejects with an `AuthenticationError` before any request is made.
+
+### Supported data centers
+
+| Client | Data centers | Default |
+|---|---|---|
+| `WhatsAppClient` | `US`, `IN`, `EU`, `AU`, `JP` | `US` |
+| `SmsClient` | `IN` | `IN` |
+| `VoiceClient` | `US`, `IN`, `EU`, `AU` | `US` |
+
+Unsupported `dataCenter` → `ValidationError`. `dataCenter` must match `authenticationClient` when both are set.
+
+Log filters `dateFrom` / `dateTo`: `Date`, timestamp, `dd/MM/yyyy, hh:mm AM`, or ISO `yyyy-MM-ddTHH:mm:ss`. Max **50** rows per log page.
+
+---
+
+## Email
+
+`SendMailClient` options: `url` (e.g. `api.zeptomail.com/`), `apiKey` (raw API key or `Zoho-enczapikey <key>`; `token` is accepted as a fallback), optional `timeout` (default 30s), or `domain` instead of `url`.
 
 ### Send mail
 
@@ -107,8 +176,8 @@ Optional `idempotencyKey` (string, max 100). Sent as `idempotency_key`. Invalid 
 | Client | Methods |
 |---|---|
 | `SendMailClient` | `sendMail`, `sendBatchMail`, `sendMailWithTemplate`, `mailBatchWithTemplate` |
-| `SmsClient` | `sendSms`, `sendBatchSms` |
 | `WhatsAppClient` | `sendMessage` |
+| `SmsClient` | `sendSms`, `sendBatchSms` |
 | `VoiceClient` | `placeCall` |
 
 
@@ -197,6 +266,116 @@ await client.mailBatchWithTemplate({
 
 ---
 
+## WhatsApp
+
+```js
+await whatsapp.sendMessage({
+    from: "+919000000001",
+    to: "+919876543210",
+    templateAlias: "order-shipped",
+    mergeInfo: { name: "John", order_id: "1042" },
+    tag: "orders",
+    clientReference: "order-1042",
+    idempotencyKey: "order-1042-whatsapp", // optional, max 100 characters
+});
+
+await whatsapp.getAllLogs({ status: "delivered", tag: ["orders"], batchStats: true });
+await whatsapp.getLogDetails({ messageId: "<message-id>" });
+
+await whatsapp.getAllTemplates({ limit: 20 });
+await whatsapp.getTemplate({ templateKey: "<template-key>" });
+await whatsapp.addTemplate({
+    templateName: "Order confirmation",
+    templateAlias: "order-confirm",
+    entityKey: "<waba-id>",
+    languageCode: "en_US",
+    category: "utility",
+    headerType: "TEXT",
+    headerText: "Order update",
+    bodyText: "Hi {{name}}, your order #{{order_id}} is confirmed.",
+    buttons: [{ url_button: { button_text: "Track", button_value: "https://example.com/track" } }],
+});
+await whatsapp.deleteTemplates({ templateKeys: ["<template-key>"] });
+```
+
+WhatsApp templates start `in-review` (Meta approval). `updateTemplate` is not available.
+
+---
+
+## SMS
+
+```js
+// Send
+await sms.sendSms({
+    senderKey: "<sms-sender-key>",
+    to: [{ mobileNo: "+919876543210" }],
+    templateAlias: "otp",
+    mergeInfo: { otp: "4 8 2 9 1 3", minutes: "5" },
+    clientReference: "login-1042",
+    idempotencyKey: "login-1042-sms", // optional, max 100 characters
+});
+
+// Batch: 1 to 2000 recipients, each with its own merge values
+await sms.sendBatchSms({
+    senderKey: "<sms-sender-key>",
+    templateAlias: "payment-reminder",
+    to: [
+        { mobileNo: "+919876543210", mergeInfo: { name: "John", due: "1250" } },
+        { mobileNo: "+919876543211", mergeInfo: { name: "Vincy", due: "3400" } },
+    ],
+});
+
+// Logs
+await sms.getAllLogs({ limit: 20, status: "delivered", recipient: "+919876543210" });
+await sms.getLogDetails({ messageId: "<message-id>" });
+
+// Templates
+await sms.getAllTemplates({ offset: 0, limit: 20, status: "approved" });
+await sms.getTemplate({ templateKey: "<template-key>" });
+await sms.addTemplate({
+    templateName: "Payment reminder",
+    templateAlias: "payment-reminder",
+    entityKey: "<sms-sender-key>",
+    content: "Hi {{name}}, your payment of {{due}} is due.",
+});
+await sms.updateTemplate({ templateKey: "<template-key>", content: "Updated content" });
+await sms.deleteTemplates({ templateKeys: ["<template-key>"] }); // resolves with no value
+```
+
+---
+
+## Voice
+
+```js
+// Place a call from a template, or from plain text with `messageContent`
+await voice.placeCall({
+    from: "+919876543210",
+    to: "+919012345678",
+    templateAlias: "payment-reminder-ivr",
+    mergeInfo: { customer_name: "John", amount: "1250" },
+    language: "en",
+    voiceGender: "female",
+    idempotencyKey: "order-1042-call", // optional, max 100 characters
+});
+
+await voice.getAllCallLogs({ status: "answered", limit: 20 });
+await voice.getCallDetails({ messageId: "<message-id>" });
+await voice.getVoiceNumbers({ status: "approved" });
+
+await voice.getAllTemplates();
+await voice.getTemplate({ templateKey: "<template-key>" });
+await voice.addTemplate({
+    templateName: "Appointment Reminder",
+    templateAlias: "appointment-reminder",
+    entityKey: "<agent-key>",
+    content: { start_node: "reminder_prompt", nodes: { /* IVR flow */ } },
+});
+await voice.updateTemplate({ templateKey: "<template-key>", content: { /* IVR flow */ } });
+await voice.deleteTemplates({ templateKeys: ["<template-key>"] });
+```
+
+---
+
 ## Authentication — one client per scope
 
 Use a separate `AuthenticationClient` per scope (refresh tokens are not interchangeable across clients).
@@ -264,6 +443,9 @@ await agentAuth.refreshAccessToken(); // call this before making requests
 
 ---
 
+## Account management
+
+OAuth clients for agents, domains, suppressions, and email logs. Use a separate `AuthenticationClient` per scope — see [Authentication](#authentication--one-client-per-scope).
 
 ## 🧩 Agent Management
 
@@ -536,160 +718,6 @@ const response = await logs.getEmailDetails({
 
 ---
 
-## 💬 SMS, WhatsApp & Voice
-
-```js
-import { SmsClient, WhatsAppClient, VoiceClient, AuthenticationClient } from "zohocpaas";
-
-// OAuth is needed only for the template APIs. Create it for the same data center as the client.
-const smsAuth = new AuthenticationClient({
-    clientId: "<client-id>",
-    clientSecret: "<client-secret>",
-    refreshToken: "<refresh-token>", // scope: Zeptomail.MailTemplates.* (or .All)
-    dataCenter: "IN",
-});
-
-const sms = new SmsClient({ apiKey: "<agent-api-key>", authenticationClient: smsAuth });
-const whatsapp = new WhatsAppClient({ apiKey: "<agent-api-key>", authenticationClient: whatsappAuth }); // whatsappAuth: dataCenter "US"
-const voice = new VoiceClient({ apiKey: "<agent-api-key>", authenticationClient: voiceAuth }); // voiceAuth: dataCenter "US"
-```
-
-### Authentication
-
-| Operation | Credential |
-|---|---|
-| Send, logs, voice numbers | API key (raw or `Zoho-enczapikey <key>`) |
-| Templates | OAuth (`Zeptomail.MailTemplates.*`), same data center as the client |
-
-One client may hold both. Missing credentials throw `AuthenticationError` before the request.
-
-|---|
-| Send SMS / batch SMS, send WhatsApp message, place a call, logs, voice numbers | **API key** only |
-| Template APIs (list, get, add, update, delete) | **OAuth** only (`Zeptomail.MailTemplates.*` scope) |
-
-- **API key:** the agent API key (**Agents → SMTP/API → API key**). Pass the raw key or the full `Zoho-enczapikey <key>` value; the prefix is added when missing. The agent is implied by the key.
-- **OAuth:** pass an `AuthenticationClient` created for the **same data center** as the client. One `AuthenticationClient` per data center can be shared by the channel clients in that region, because every channel uses the same `Zeptomail.MailTemplates.*` scope.
-- A single client can hold both credentials, as `sms` does above: the API key is used for sending and logs, and OAuth for templates.
-- Calling a method without the credential it needs (for example a template method on a client that only has an API key) rejects with an `AuthenticationError` before any request is made. The message names what is missing.
-
-### Supported data centers
-
-| Client | Data centers | Default |
-|---|---|---|
-| `SmsClient` | `IN` | `IN` |
-| `WhatsAppClient` | `US`, `IN`, `EU`, `AU`, `JP` | `US` |
-| `VoiceClient` | `US`, `IN`, `EU`, `AU` | `US` |
-
-Unsupported `dataCenter` → `ValidationError`. `dataCenter` must match `authenticationClient` when both are set.
-
-### SMS
-
-```js
-// Send
-await sms.sendSms({
-    senderKey: "<sms-sender-key>",
-    to: [{ mobileNo: "+919876543210" }],
-    templateAlias: "otp",
-    mergeInfo: { otp: "4 8 2 9 1 3", minutes: "5" },
-    clientReference: "login-1042",
-    idempotencyKey: "login-1042-sms", // optional, max 100 characters
-});
-
-// Batch: 1 to 2000 recipients, each with its own merge values
-await sms.sendBatchSms({
-    senderKey: "<sms-sender-key>",
-    templateAlias: "payment-reminder",
-    to: [
-        { mobileNo: "+919876543210", mergeInfo: { name: "Arun", due: "1250" } },
-        { mobileNo: "+919876543211", mergeInfo: { name: "Meera", due: "3400" } },
-    ],
-});
-
-// Logs
-await sms.getAllLogs({ limit: 20, status: "delivered", recipient: "+919876543210" });
-await sms.getLogDetails({ messageId: "<message-id>" });
-
-// Templates
-await sms.getAllTemplates({ offset: 0, limit: 20, status: "approved" });
-await sms.getTemplate({ templateKey: "<template-key>" });
-await sms.addTemplate({
-    templateName: "Payment reminder",
-    templateAlias: "payment-reminder",
-    entityKey: "<sms-sender-key>",
-    content: "Hi {{name}}, your payment of {{due}} is due.",
-});
-await sms.updateTemplate({ templateKey: "<template-key>", content: "Updated content" });
-await sms.deleteTemplates({ templateKeys: ["<template-key>"] }); // resolves with no value
-```
-
-### WhatsApp
-
-```js
-await whatsapp.sendMessage({
-    from: "+919000000001",
-    to: "+919876543210",
-    templateAlias: "order-shipped",
-    mergeInfo: { name: "Arun", order_id: "1042" },
-    tag: "orders",
-    clientReference: "order-1042",
-    idempotencyKey: "order-1042-whatsapp", // optional, max 100 characters
-});
-
-await whatsapp.getAllLogs({ status: "delivered", tag: ["orders"], batchStats: true });
-await whatsapp.getLogDetails({ messageId: "<message-id>" });
-
-await whatsapp.getAllTemplates({ limit: 20 });
-await whatsapp.getTemplate({ templateKey: "<template-key>" });
-await whatsapp.addTemplate({
-    templateName: "Order confirmation",
-    templateAlias: "order-confirm",
-    entityKey: "<waba-id>",
-    languageCode: "en_US",
-    category: "utility",
-    headerType: "TEXT",
-    headerText: "Order update",
-    bodyText: "Hi {{name}}, your order #{{order_id}} is confirmed.",
-    buttons: [{ url_button: { button_text: "Track", button_value: "https://example.com/track" } }],
-});
-await whatsapp.deleteTemplates({ templateKeys: ["<template-key>"] });
-```
-
-WhatsApp templates start `in-review` (Meta approval). `updateTemplate` is not available.
-
-### Voice
-
-```js
-// Place a call from a template, or from plain text with `messageContent`
-await voice.placeCall({
-    from: "+919876543210",
-    to: "+919012345678",
-    templateAlias: "payment-reminder-ivr",
-    mergeInfo: { customer_name: "Arun", amount: "1250" },
-    language: "en",
-    voiceGender: "female",
-    idempotencyKey: "order-1042-call", // optional, max 100 characters
-});
-
-await voice.getAllCallLogs({ status: "answered", limit: 20 });
-await voice.getCallDetails({ messageId: "<message-id>" });
-await voice.getVoiceNumbers({ status: "approved" });
-
-await voice.getAllTemplates();
-await voice.getTemplate({ templateKey: "<template-key>" });
-await voice.addTemplate({
-    templateName: "Appointment Reminder",
-    templateAlias: "appointment-reminder",
-    entityKey: "<agent-key>",
-    content: { start_node: "reminder_prompt", nodes: { /* IVR flow */ } },
-});
-await voice.updateTemplate({ templateKey: "<template-key>", content: { /* IVR flow */ } });
-await voice.deleteTemplates({ templateKeys: ["<template-key>"] });
-```
-
-Log filters `dateFrom` / `dateTo`: `Date`, timestamp, `dd/MM/yyyy, hh:mm AM`, or ISO `yyyy-MM-ddTHH:mm:ss`. Max **50** rows per log page.
-
----
-
 ## Error handling
 
 | Error | Typical cause |
@@ -699,11 +727,13 @@ Log filters `dateFrom` / `dateTo`: `Date`, timestamp, `dd/MM/yyyy, hh:mm AM`, or
 | `ApiError` | HTTP error response (`status`, response body on the error) |
 | `TimeoutError` | Request or token refresh timed out |
 | `NetworkError` | No connectivity |
+| `SdkError` | Shared base for all of the above |
 
 `SendMailClient` does not use OAuth (no `AuthenticationError`). Use `instanceof` on the error classes imported from `zohocpaas`.
 
 ```js
 import {
+    SdkError,
     AuthenticationError,
     ApiError,
     NetworkError,
@@ -719,6 +749,7 @@ try {
     else if (err instanceof TimeoutError) { /* retry or increase timeout */ }
     else if (err instanceof NetworkError) { /* connectivity */ }
     else if (err instanceof AuthenticationError) { /* OAuth or channel credentials */ }
+    else if (err instanceof SdkError) { /* other SDK error */ }
 }
 ```
 
@@ -726,4 +757,4 @@ try {
 
 ## Contact
 
-[support@zohocpaas.com](mailto:support@zohocpaas.com)
+For issues or assistance with this SDK, contact [support@zohocpaas.com](mailto:support@zohocpaas.com).
